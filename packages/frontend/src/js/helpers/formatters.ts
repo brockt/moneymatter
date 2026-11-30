@@ -150,6 +150,9 @@ export function toLocalCurrencyNumber(
  * 1,000 - 9,999
  * 100,000 / 100k - 999,999 / 999.99k
  * 100,000,000 / 100m - 999,999,999 / 999.99m
+ *
+ * Money (`isFiat`) is the exception: it always renders the full amount with the
+ * currency's own fraction digits (e.g. `$1,183.47`), never a scale suffix.
  * @param {number} value - The number to format
  * @param {string} options.thousandSuffix - suffix for thousands
  * @param {string} options.millionSuffix - suffix for millions
@@ -178,6 +181,14 @@ export function formatLargeNumber(
     meta?: CurrencyMeta | null;
   } = {},
 ) {
+  // Money is shown exactly, with its own fraction digits; only bare numbers
+  // (chart axes and counters) are scaled to k/M/B.
+  if (options.isFiat)
+    return toLocalFiatCurrency(options.lamports ? Number(value) / 1_000_000_000 : Number(value), {
+      currency: options.currency,
+      meta: options.meta,
+    });
+
   const suffixes = {
     millionSuffix: options.millionSuffix ?? 'M',
     thousandSuffix: options.thousandSuffix ?? 'k',
@@ -218,79 +229,37 @@ export function formatLargeNumber(
     maximumFractionDigits: options.maximumFractionDigits ?? 2,
     minimumFractionDigits: options.minimumFractionDigits ?? 0,
   };
-  if (options.isFiat)
-    return toLocalFiatCurrency(localNumber / delimiter, {
-      ...digits,
-      currency: options.currency,
-      meta: options.meta,
-      suffix,
-    });
 
   return `${toLocalNumber(localNumber / delimiter, digits)}${suffix}`;
 }
 
-const COMPACT_SIGNIFICANT_DIGITS = 3;
-
-// Rounds before the suffix is picked, so 999,600 reads "$1M" rather than "$1,000K".
+/** Full exact amount with the currency's own fraction digits (e.g. `$1,183.47`). */
 export const formatCompactFiat = ({ amount, currency }: { amount: number; currency?: string }) =>
-  formatLargeNumber(Number(amount.toPrecision(COMPACT_SIGNIFICANT_DIGITS)), {
-    isFiat: true,
-    currency,
-    thousandSuffix: 'K',
-  });
+  formatUIAmount(amount, { currency });
 
-/** Full amount under 1,000, K/M/B suffix from there up. */
+/** Exact amount at every size; kept as an alias so callers need no rename. */
 export const formatShortFiat = ({ amount, currency }: { amount: number; currency?: string }) =>
-  Math.abs(amount) >= 1_000 ? formatCompactFiat({ amount, currency }) : formatUIAmount(amount, { currency });
-
-const compactRoundingStep = (abs: number) => (abs >= 1e9 ? 1e7 : abs >= 1e6 ? 1e4 : abs >= 1e5 ? 1e3 : 10);
+  formatUIAmount(amount, { currency });
 
 /**
- * Full amount with cents under `from` (default 10,000). From there k/M/B with up to 2 decimals
- * ("₴42.6k", "₴1.24M"), except 100k–1M, which drops them ("₴385k").
+ * Exact amount with the currency's own fraction digits.
+ * `from` is accepted for backwards compatibility but no longer abbreviates values.
  */
 export const formatCompactUIAmount = ({
   amount,
   currency,
   meta,
-  from = 10_000,
 }: {
   amount: number;
   currency?: string;
   meta?: CurrencyMeta | null;
+  /** @deprecated Money is never shortened; retained so existing callers still type-check. */
   from?: number;
-}) => {
-  if (!(Math.abs(amount) >= from)) return formatUIAmount(amount, { currency, meta });
+}) => formatUIAmount(amount, { currency, meta });
 
-  // Rounds before the suffix is picked, so 999,600 reads "₴1M" rather than "₴1000k".
-  const step = compactRoundingStep(Math.abs(amount));
-  const rounded = Math.round(amount / step) * step;
-  const abs = Math.abs(rounded);
-
-  return formatLargeNumber(rounded, {
-    isFiat: true,
-    currency,
-    meta,
-    minimumFractionDigits: 0,
-    maximumFractionDigits: abs >= 100_000 && abs < 1_000_000 ? 0 : 2,
-  });
-};
-
-/** Whole units under 1,000, then K/M/B with at most one decimal ("$813", "$7.8K", "$1.2M"). */
-export const formatTinyUIAmount = ({ amount, currency }: { amount: number; currency?: string }) => {
-  const whole = Math.round(amount);
-  const abs = Math.abs(whole);
-  if (!(abs >= 1_000)) return formatUIAmount(whole, { currency, fractionDigits: 0 });
-
-  // Rounds before the suffix is picked, so 999,960 reads "$1M" rather than "$1000K".
-  const step = abs >= 1e6 ? 1e5 : 100;
-  return formatLargeNumber(Math.round(amount / step) * step, {
-    isFiat: true,
-    currency,
-    thousandSuffix: 'K',
-    maximumFractionDigits: 1,
-  });
-};
+/** Exact amount at every size; kept as an alias so callers need no rename. */
+export const formatTinyUIAmount = ({ amount, currency }: { amount: number; currency?: string }) =>
+  formatUIAmount(amount, { currency });
 
 export function formatUIAmount(
   value: number,

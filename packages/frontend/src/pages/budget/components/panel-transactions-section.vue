@@ -98,7 +98,7 @@ const rows = computed(() => [
 
       <Button variant="link" size="sm" class="ml-auto px-0" as-child>
         <RouterLink :to="seeAllLink">
-          {{ $t('budgetPlans.panel.lineTransactions.seeAll') }}
+          {{ $t('budgetPlans.panel.lineTransactions.viewAll') }}
           <ArrowRightIcon class="size-4" />
         </RouterLink>
       </Button>

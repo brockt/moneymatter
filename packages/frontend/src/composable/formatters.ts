@@ -1,8 +1,5 @@
 import {
   formatAccountAmount,
-  formatCompactFiat,
-  formatCompactUIAmount,
-  formatShortFiat,
   formatUIAmount,
   getCurrencyDecimals,
   isIntlCurrencyCode,
@@ -13,8 +10,6 @@ import { useCurrenciesStore } from '@/stores';
 import { storeToRefs } from 'pinia';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
-
-const COMPACT_AMOUNT_THRESHOLD = 10_000;
 
 /**
  * Composable for getting translated currency names
@@ -65,11 +60,10 @@ export const useFormatCurrency = () => {
 
   const formatWholeBaseCurrency = (amount: number) => formatBaseCurrency(amount, { fractionDigits: 0 });
 
-  const formatCompactBaseCurrency = ({ amount }: { amount: number }) =>
-    formatCompactFiat({ amount, currency: baseCurrency.value?.currency?.code });
+  /** Exact amounts everywhere: these aliases exist for callers that used abbreviated money. */
+  const formatCompactBaseCurrency = ({ amount }: { amount: number }) => formatBaseCurrency(amount);
 
-  const formatShortBaseCurrency = ({ amount }: { amount: number }) =>
-    formatShortFiat({ amount, currency: baseCurrency.value?.currency?.code });
+  const formatShortBaseCurrency = ({ amount }: { amount: number }) => formatBaseCurrency(amount);
 
   /** For amounts on an account or transaction use `formatAccountAmount`, which applies the owner's `currencyMeta`. */
   const formatAmountByCurrencyCode = ({
@@ -104,22 +98,16 @@ export const useFormatCurrency = () => {
     }
   };
 
+  /** Exact amount in the given currency; no k/M abbreviation. */
   const formatCompactAmount = (amount: number, currencyCode: string) =>
-    formatCompactUIAmount({ amount, currency: currencyCode });
+    formatUIAmount(amount, { currency: currencyCode });
 
-  /** Read-only stat amounts: whole units below 10k, compact (₴50.4k, ₴1.24M) from there. */
+  /** Read-only stat amounts, now shown exactly with the currency's own fraction digits. */
   const formatWholeOrCompactAmount = ({ amount, currencyCode }: { amount: number; currencyCode: string }) =>
-    Math.abs(amount) >= COMPACT_AMOUNT_THRESHOLD
-      ? formatCompactUIAmount({ amount, currency: currencyCode })
-      : formatUIAmount(amount, {
-          currency: currencyCode,
-          // A custom unit can be worth a lot (BTC), so whole units would round its amounts away.
-          fractionDigits: resolveCurrencyDisplay({ code: currencyCode }).isCustom ? undefined : 0,
-        });
+    formatUIAmount(amount, { currency: currencyCode });
 
-  /** Full amount with cents below 100k, compact (₴385k, ₴1.24M) from there. */
-  const formatCompactLargeBaseCurrency = ({ amount }: { amount: number }) =>
-    formatCompactUIAmount({ amount, currency: baseCurrency.value?.currency?.code, from: 100_000 });
+  /** Exact base-currency amount (no k/M abbreviation). */
+  const formatCompactLargeBaseCurrency = ({ amount }: { amount: number }) => formatBaseCurrency(amount);
 
   /** `formatWholeOrCompactAmount` with an explicit sign: "+₴500", "−₴1.2k", "₴0". */
   const formatSignedWholeOrCompactAmount = ({ amount, currencyCode }: { amount: number; currencyCode: string }) => {
