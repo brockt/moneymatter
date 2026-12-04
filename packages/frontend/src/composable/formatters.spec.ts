@@ -28,17 +28,35 @@ describe('useFormatCurrency', () => {
     resetCurrencyDecimals();
   });
 
-  describe('formatWholeOrCompactAmount', () => {
-    it('drops the cents of an ISO amount', () => {
+  describe('exact money amounts', () => {
+    it('shows the full ISO amount with cents instead of rounding or abbreviating', () => {
       const { formatWholeOrCompactAmount } = useFormatCurrency();
 
-      expect(formatWholeOrCompactAmount({ amount: 1234.56, currencyCode: 'USD' })).toBe('$1,235');
+      expect(formatWholeOrCompactAmount({ amount: 1234.56, currencyCode: 'USD' })).toBe('$1,234.56');
+      expect(formatWholeOrCompactAmount({ amount: 1183.47, currencyCode: 'USD' })).toBe('$1,183.47');
+      expect(formatWholeOrCompactAmount({ amount: 75_000, currencyCode: 'USD' })).toBe('$75,000.00');
     });
 
     it("keeps a custom currency's decimals, so a small amount is not rounded away", () => {
       const { formatWholeOrCompactAmount } = useFormatCurrency();
 
       expect(formatWholeOrCompactAmount({ amount: 0.00012345, currencyCode: 'BTC' })).toBe('0.0001235 ₿');
+    });
+
+    it('keeps every wrapper exact, including the base-currency and signed ones', () => {
+      const {
+        formatCompactAmount,
+        formatCompactBaseCurrency,
+        formatCompactLargeBaseCurrency,
+        formatShortBaseCurrency,
+        formatSignedWholeOrCompactAmount,
+      } = useFormatCurrency();
+
+      expect(formatCompactBaseCurrency({ amount: 1183.47 })).toBe('$1,183.47');
+      expect(formatShortBaseCurrency({ amount: 1183.47 })).toBe('$1,183.47');
+      expect(formatCompactLargeBaseCurrency({ amount: 1183.47 })).toBe('$1,183.47');
+      expect(formatCompactAmount(1183.47, 'USD')).toBe('$1,183.47');
+      expect(formatSignedWholeOrCompactAmount({ amount: -1183.47, currencyCode: 'USD' })).toBe('−$1,183.47');
     });
   });
 
