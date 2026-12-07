@@ -18,18 +18,19 @@ describe('components/widgets/balance-trend-delta', () => {
 
   describe('formatBalanceDelta', () => {
     test.each([
-      [1630, '+$1.63k'],
-      [-1630, '-$1.63k'],
-      [500, '+$500'],
-      [-500, '-$500'],
-      [0, '$0'],
-      [1_460_000, '+$1.46M'],
+      [1630, '+$1,630.00'],
+      [-1630, '-$1,630.00'],
+      [500, '+$500.00'],
+      [-500, '-$500.00'],
+      [1183.47, '+$1,183.47'],
+      [0, '$0.00'],
+      [1_460_000, '+$1,460,000.00'],
     ])('delta %s -> %s', (delta, expected) => {
       expect(formatBalanceDelta({ delta })).toBe(expected);
     });
 
     test('threads a non-default currency through', () => {
-      expect(formatBalanceDelta({ delta: 5, currency: 'USD' })).toBe('+$5');
+      expect(formatBalanceDelta({ delta: 5, currency: 'USD' })).toBe('+$5.00');
     });
   });
 

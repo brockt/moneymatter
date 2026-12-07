@@ -179,3 +179,8 @@ __pycache__/
 packages/backend/.e2e-template-cache/
 packages/docs/scripts/capture/.check/
 packages/docs/scripts/capture/.failures/
+self-hosting/data/
+local-customizations/
+*.pre-basecc
+*.before-pool
+self-hosting/.env.before-https*
