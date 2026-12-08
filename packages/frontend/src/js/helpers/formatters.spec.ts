@@ -206,12 +206,12 @@ describe('js/helpers/formatters', () => {
         expect(formatUIAmount(1.5, { currency: 'USD', fullPrecision: true })).toBe('$1.50');
       });
 
-      test('a compact amount puts the scale suffix before the label', () => {
+      test('a formerly compact amount now shows the full value before the label', () => {
         registerCurrencyDecimals({ entries: [{ code: 'USDT', decimals: 6, isCustom: true }] });
-        expect(formatCompactUIAmount({ amount: 42_600, currency: 'USDT' })).toBe('42.6k USDT');
+        expect(formatCompactUIAmount({ amount: 42_600, currency: 'USDT' })).toBe('42,600.00 USDT');
 
         registerCurrencyDecimals({ entries: [{ code: 'USDT', decimals: 6, isCustom: true, symbol: '₮' }] });
-        expect(formatCompactUIAmount({ amount: 42_600, currency: 'USDT' })).toBe('42.6k ₮');
+        expect(formatCompactUIAmount({ amount: 42_600, currency: 'USDT' })).toBe('42,600.00 ₮');
       });
     });
 
@@ -238,10 +238,10 @@ describe('js/helpers/formatters', () => {
       expect(formatUIAmount(1234.5, { currency: 'CAD' })).toBe('$1,234.50');
     });
 
-    test('applies to compact fiat formatting too', () => {
-      expect(formatLargeNumber(1630, { isFiat: true, currency: 'CAD' })).toBe('CA$1.63k');
+    test('applies to exact fiat formatting too', () => {
+      expect(formatLargeNumber(1630, { isFiat: true, currency: 'CAD' })).toBe('CA$1,630.00');
       currencyDisplayPreference.value = 'narrowSymbol';
-      expect(formatLargeNumber(1630, { isFiat: true, currency: 'CAD' })).toBe('$1.63k');
+      expect(formatLargeNumber(1630, { isFiat: true, currency: 'CAD' })).toBe('$1,630.00');
     });
   });
 
@@ -302,16 +302,17 @@ describe('js/helpers/formatters', () => {
 
   describe('formatCompactFiat', () => {
     it.each([
-      [950, '$950'],
-      [75_000, '$75K'],
-      [52_500, '$52.5K'],
-      [254_930, '$255K'],
-      [700_000, '$700K'],
-      [999_600, '$1M'],
-      [1_019_999, '$1.02M'],
-      [1_500_000, '$1.5M'],
-      [0, '$0'],
-      [-52_500, '-$52.5K'],
+      [950, '$950.00'],
+      [1183.47, '$1,183.47'],
+      [75_000, '$75,000.00'],
+      [52_500, '$52,500.00'],
+      [254_930, '$254,930.00'],
+      [700_000, '$700,000.00'],
+      [999_600, '$999,600.00'],
+      [1_019_999, '$1,019,999.00'],
+      [1_500_000, '$1,500,000.00'],
+      [0, '$0.00'],
+      [-52_500, '-$52,500.00'],
     ])('%d → %s', (amount, expected) => {
       expect(formatCompactFiat({ amount, currency: 'USD' })).toBe(expected);
     });
@@ -322,10 +323,11 @@ describe('js/helpers/formatters', () => {
       [0, '$0.00'],
       [999.99, '$999.99'],
       [-999.5, '-$999.50'],
-      [1_000, '$1K'],
-      [1_840, '$1.84K'],
-      [-1_592.2, '-$1.59K'],
-      [2_440_000, '$2.44M'],
+      [1_000, '$1,000.00'],
+      [1183.47, '$1,183.47'],
+      [1_840, '$1,840.00'],
+      [-1_592.2, '-$1,592.20'],
+      [2_440_000, '$2,440,000.00'],
     ])('%d → %s', (amount, expected) => {
       expect(formatShortFiat({ amount, currency: 'USD' })).toBe(expected);
     });
@@ -336,47 +338,47 @@ describe('js/helpers/formatters', () => {
       [0, '$0.00'],
       [9_400, '$9,400.00'],
       [9_999.99, '$9,999.99'],
-      [10_000, '$10k'],
-      [60_000, '$60k'],
-      [50_400, '$50.4k'],
-      [50_550, '$50.55k'],
-      [99_996, '$100k'],
-      [385_400, '$385k'],
-      [491_800, '$492k'],
-      [999_600, '$1M'],
-      [1_000_000, '$1M'],
-      [1_240_000, '$1.24M'],
-      [2_500_000, '$2.5M'],
-      [999_996_000, '$1B'],
-      [-42_600, '-$42.6k'],
-      [-385_400, '-$385k'],
+      [10_000, '$10,000.00'],
+      [60_000, '$60,000.00'],
+      [50_400, '$50,400.00'],
+      [50_550, '$50,550.00'],
+      [99_996, '$99,996.00'],
+      [385_400, '$385,400.00'],
+      [491_800, '$491,800.00'],
+      [999_600, '$999,600.00'],
+      [1_000_000, '$1,000,000.00'],
+      [1_240_000, '$1,240,000.00'],
+      [2_500_000, '$2,500,000.00'],
+      [999_996_000, '$999,996,000.00'],
+      [-42_600, '-$42,600.00'],
+      [-385_400, '-$385,400.00'],
     ])('%d → %s', (amount, expected) => {
       expect(formatCompactUIAmount({ amount, currency: 'USD' })).toBe(expected);
     });
 
     it.each([
       [42_600, '$42,600.00'],
-      [385_000, '$385k'],
-    ])('with from: 100_000, %d → %s', (amount, expected) => {
+      [385_000, '$385,000.00'],
+    ])('with the legacy from: 100_000 option, %d → %s', (amount, expected) => {
       expect(formatCompactUIAmount({ amount, currency: 'USD', from: 100_000 })).toBe(expected);
     });
   });
 
   describe('formatTinyUIAmount', () => {
     it.each([
-      [0, '$0'],
-      [408.87, '$409'],
-      [-812.18, '-$812'],
-      [999.6, '$1K'],
-      [1_100, '$1.1K'],
-      [7_839.1, '$7.8K'],
-      [269_450, '$269.5K'],
-      [999_960, '$1M'],
-      [1_240_000, '$1.2M'],
-      [-2_602.67, '-$2.6K'],
-      [-0.3, '$0'],
-      [999_960_000, '$1B'],
-      [1_240_000_000, '$1.2B'],
+      [0, '$0.00'],
+      [408.87, '$408.87'],
+      [-812.18, '-$812.18'],
+      [999.6, '$999.60'],
+      [1_100, '$1,100.00'],
+      [7_839.1, '$7,839.10'],
+      [269_450, '$269,450.00'],
+      [999_960, '$999,960.00'],
+      [1_240_000, '$1,240,000.00'],
+      [-2_602.67, '-$2,602.67'],
+      [-0.3, '-$0.30'],
+      [999_960_000, '$999,960,000.00'],
+      [1_240_000_000, '$1,240,000,000.00'],
       [NaN, 'NaN'],
     ])('%d → %s', (amount, expected) => {
       expect(formatTinyUIAmount({ amount, currency: 'USD' })).toBe(expected);

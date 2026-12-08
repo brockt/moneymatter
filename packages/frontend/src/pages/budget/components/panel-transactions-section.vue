@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { loadBudgetLineTransactions } from '@/api/budget-plans';
+import { loadTransactions } from '@/api/transactions';
 import { VUE_QUERY_CACHE_KEYS } from '@/common/const';
 import ResponsiveDialog from '@/components/common/responsive-dialog.vue';
 import { Button } from '@/components/lib/ui/button';
@@ -11,8 +12,9 @@ import { cn } from '@/lib/utils';
 import { ROUTES_NAMES } from '@/routes/constants';
 import { useCategoriesStore } from '@/stores';
 import type { BudgetPlanLineTransactions, BudgetPlanPeriodViewLine } from '@bt/shared/types';
+import { SORT_DIRECTIONS, TRANSACTION_SORT_FIELD } from '@bt/shared/types';
 import { ArrowRightIcon, Loader2Icon } from '@lucide/vue';
-import { useInfiniteQuery } from '@tanstack/vue-query';
+import { useInfiniteQuery, useQuery } from '@tanstack/vue-query';
 import { useIntersectionObserver } from '@vueuse/core';
 import { format, parseISO, subDays } from 'date-fns';
 import { storeToRefs } from 'pinia';
@@ -23,6 +25,10 @@ import { expandCategoryIds } from '../line-categories';
 
 const SKELETON_ROWS = 3;
 const PAGE_SIZE = 50;
+// A subscription only charges once per budget period, so the current-period
+// query cannot show price changes. Keep a short tail of older rows in the same
+// card, using the very same row component as the period transactions.
+const HISTORY_LIMIT = 12;
 
 const props = defineProps<{
   context: PanelContext;
@@ -46,6 +52,31 @@ const transactionsLink = computed(() => ({
     end: format(subDays(parseISO(props.context.period.endDate), 1), 'yyyy-MM-dd'),
   },
 }));
+
+const historyCategoryIds = computed(() =>
+  expandCategoryIds({ categoryIds: props.line.categoryIds, categories: formattedCategories.value }),
+);
+const historyQuery = useQuery({
+  queryKey: computed(() => [...VUE_QUERY_CACHE_KEYS.categoryTransactionHistory, historyCategoryIds.value]),
+  queryFn: () =>
+    loadTransactions({
+      categoryIds: historyCategoryIds.value,
+      limit: HISTORY_LIMIT,
+      sortBy: TRANSACTION_SORT_FIELD.time,
+      order: SORT_DIRECTIONS.desc,
+      isPlanned: false,
+      excludeBalanceAdjustments: true,
+    }),
+  enabled: computed(() => historyCategoryIds.value.length > 0),
+});
+
+// One continuous list: this period's rows first, then older charges. Drop ids
+// that the period query already returned so nothing is shown twice.
+const shownIds = computed(() => new Set((props.data?.transactions ?? []).map((tx) => tx.id)));
+const rows = computed(() => [
+  ...(props.data?.transactions ?? []),
+  ...(historyQuery.data.value ?? []).filter((tx) => !shownIds.value.has(tx.id)),
+]);
 
 const isAllOpen = ref(false);
 
@@ -99,27 +130,21 @@ const retryAll = () => (isFetchNextPageError.value ? fetchNextPage() : refetchAl
       <TransactionRecordSkeleton v-for="index in SKELETON_ROWS" :key="index" />
     </div>
 
-    <p v-else-if="!data?.total" class="text-muted-foreground">
+    <p v-else-if="!data?.total && !rows.length" class="text-muted-foreground">
       {{ $t('budgetPlans.panel.lineTransactions.empty') }}
     </p>
 
     <template v-else>
       <div class="flex min-w-0 items-center justify-between gap-2">
         <span class="bg-muted shrink-0 rounded-full px-2 py-0.5 text-xs font-medium">
-          {{ $t('budgetPlans.panel.transactionCount', { count: data.total }) }}
+          {{ $t('budgetPlans.panel.transactionCount', { count: data?.total ?? 0 }) }}
         </span>
         <span :class="cn('font-semibold tabular-nums', amountToneClass({ amount: line.activity }))">
           {{ formatBaseCurrency(line.activity) }}
         </span>
       </div>
 
-      <TransactionsList
-        :transactions="data.transactions"
-        :paginate="false"
-        raw-list
-        disable-grouping
-        tags-variant="rails"
-      />
+      <TransactionsList :transactions="rows" :paginate="false" raw-list disable-grouping tags-variant="rails" />
     </template>
 
     <!-- `isAllOpen` keeps an open dialog mounted when an edit inside it drops the total. -->
